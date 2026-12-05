@@ -1,0 +1,69 @@
+# docs-followup (record + reconcile): when a follow-up PR merges into main here, record
+# where the change was communicated on the ORIGINAL ticket(s) and close the follow-up
+# ticket only when every flagged target is communicated (ITS-2115 D8). Logic: vendored
+# soc2doc runRecord via scripts/docs-record.mjs. The original soc2doc PR is read and
+# validated with the soc2doc-gate token (soc2doc is private). Failure → label
+# followup-pending + red run; the nightly reconcile retries. Linear stop rule: nothing is
+# recorded anywhere else.
+# Triggers run from the default branch (pull_request_target closed, schedule, dispatch),
+# which the `gate` environment requires. The code is main's; the PR is data only.
+# Branch filter: only merges into main publish, so only they are recorded.
+name: docs-followup
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+  schedule: [{ cron: "37 6 * * *" }]
+  workflow_dispatch:
+    inputs:
+      pr_number: { description: "Merged follow-up PR to record (blank = reconcile all pending)", required: false }
+      dry_run: { description: "Record mode only: print, write nothing", type: boolean, default: true }
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write   # the followup-pending label only
+
+concurrency:
+  group: docs-followup-${{ github.event.pull_request.number || inputs.pr_number || 'reconcile' }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    if: >-
+      github.event_name != 'pull_request_target' ||
+      (github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    environment: gate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - run: sha256sum -c scripts/vendor/soc2doc/VENDORED.txt
+      - id: app
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.GATE_APP_ID }}
+          private-key: ${{ secrets.GATE_APP_PRIVATE_KEY }}
+          owner: Generation-AI-LLC
+          repositories: soc2doc
+      - name: Record or reconcile
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GATE_TOKEN: ${{ steps.app.outputs.token }}
+          LINEAR_CODEX_CLIENT_ID: ${{ secrets.LINEAR_CODEX_CLIENT_ID }}
+          LINEAR_CODEX_CLIENT_SECRET: ${{ secrets.LINEAR_CODEX_CLIENT_SECRET }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number || inputs.pr_number }}
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == schedule || ( "$EVENT" == workflow_dispatch && -z "$PR" ) ]]; then
+            node scripts/docs-record.mjs reconcile
+          else
+            [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::bad PR number"; exit 1; }
+            live=--live; [[ "$EVENT" == workflow_dispatch && "$DRY" == true ]] && live=
+            node scripts/docs-record.mjs record --pr "$PR" $live
+          fi
