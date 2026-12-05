@@ -60,6 +60,8 @@ jobs:
               if (!lib.titleTicket(pr.title)) errors.push("PR title must contain ITS-<n>.");
               const tickets = lib.parseTicketLine(body);
               if (!tickets.length) errors.push("PR body needs a line `Ticket: ITS-<n>` (comma-separated for more than one, nothing else on the line).");
+              const lead = lib.titleTicket(pr.title);
+              if (lead && tickets.length && !tickets.includes(lead)) errors.push(`PR title's ticket ${lead} is not on the Ticket line.`);
               const isFollowUp = lib.isFollowUpPr({ author, headRef });
               const links = lib.parseFollowUpLinks(body);
               if (isFollowUp) {
