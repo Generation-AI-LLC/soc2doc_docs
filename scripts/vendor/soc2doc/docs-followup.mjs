@@ -132,7 +132,7 @@ export function buildFollowUpDescription({ originalTickets, originalTicket, prNu
     "- Each PR body carries `## Follow-up links` (this ticket, the first original ticket, the original PR) and `n/a — follow-up` on the three flags.",
     "- Changelog (`src/lib/changelog.ts`): date = the day it shipped to production, tag New, Improved or Fixed, sentence-case title, plain English, customer-visible only. No ticket ids, no client names.",
     "- Website and docs copy may describe only items marked Built in `.github/differentiators.md`. Unbuilt items appear only on the Coming soon page (ITS-2116, option B). Brand: lowercase soc2doc.ai, \"SOC 2\" with a space, \"expert in the loop\".",
-    "- A website page change gets a mystery-shopper pass; changelog-only does not. Autosana: n/a (scope ruling) until VB rules.",
+    "- A website page change gets a mystery-shopper pass; changelog-only does not. End-to-end suite: n/a (scope ruling) until VB rules.",
     "- When the last follow-up PR merges, docs-followup.yml records where it was communicated on the original ticket(s) and closes this one.",
     "",
     `Original ticket: ${tickets.join(", ")}`,

@@ -35,7 +35,7 @@ The `main` ruleset ("main: PR + checks") requires a pull request and these check
 - `Validate Mintlify docs`: `bash scripts/honesty-grep.sh`, `npx -y mint@latest validate`, `npx -y mint@latest broken-links`, `npx -y mint@latest export --output /tmp/soc2doc-docs-export.zip`.
 - `Hacktron Security Check`: once the Hacktron App is enabled on this repo.
 
-Autosana does not cover this repo (scope ruling). Follow-up PRs record `Autosana: n/a (scope ruling)`.
+The end-to-end suite does not cover this repo (scope ruling). Follow-up PRs record `End-to-end suite: n/a (scope ruling)`.
 
 Mintlify's GitHub App provides the preview deployment and deployment status. Treat a failed preview or export as blocking until resolved.
 

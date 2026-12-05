@@ -36,7 +36,7 @@ Original PR: Generation-AI-LLC/soc2doc#
 - [ ] `CHANGELOG.md` updated, or this is typo/formatting-only. This file is this repo's docs-process log. It is not the product changelog at https://soc2doc.ai/changelog (that lives in the soc2doc repo, `src/lib/changelog.ts`).
 - [ ] Docs feedback follow-ups created in Linear team ITS with label `docs-feedback` when needed
 
-Autosana: n/a (scope ruling)
+End-to-end suite: n/a (scope ruling)
 
 ## Review history
 
