@@ -1,4 +1,4 @@
-# Vendored from Generation-AI-LLC/soc2doc at c47fd8ee9fc0ec8a622252265a922b518447d932 (branch wip/007-20261205-docs-flow, PR #426) on 2026-12-05. Do not edit here: change soc2doc, then re-vendor. After PR #426 merges, re-vendor from main with `node scripts/vendor/check-drift.mjs --write`.
-ca5568b58929071df0102ef6fb71c23e1c2ac9234e8785ee28b4f69ad91116f4  scripts/vendor/soc2doc/lib/pr-governance.mjs
+# Vendored from Generation-AI-LLC/soc2doc at 39b7ef8e1b35fd6cbd8449b3911db560b595f093 (branch wip/007-20261205-docs-flow, PR #426) on 2026-12-05. Do not edit here: change soc2doc, then re-vendor. After PR #426 merges, re-vendor from main with `node scripts/vendor/check-drift.mjs --write`.
+b3ea2643736ee35e837b201514a0fb374b324a71f180143fde9597b9db853be0  scripts/vendor/soc2doc/lib/pr-governance.mjs
 c41f12ae88e6a5d1f80342842f65f739a8b6425f13220409b41c75fd6f251a60  scripts/vendor/soc2doc/lib/codex-verdict.mjs
 6090560a38d823268f078c7278593cba6f32c86e973b03f9f63cce610aa153f9  scripts/vendor/soc2doc/docs-followup.mjs

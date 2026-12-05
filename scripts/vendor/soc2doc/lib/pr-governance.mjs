@@ -95,7 +95,9 @@ export function parseImpactFlags(body) {
     const re = new RegExp(`^${name}:[ \\t]*(\\S+)[ \\t]+${SEPARATOR}[ \\t]+(\\S.*?)[ \\t]*$`);
     const hits = lineMatches(text, re);
     if (hits.length > 1) result.errors.push(`Impact flags: the ${name} line appears ${hits.length} times`);
-    if (hits.length) result.flags[lower(name)] = { value: hits[0][1], reason: hits[0][2] };
+    if (hits.length && /<[^>]*>/.test(hits[0][2])) {
+      result.errors.push(`Impact flags: the ${name} reason is still the template placeholder; write a one-line reason`);
+    } else if (hits.length) result.flags[lower(name)] = { value: hits[0][1], reason: hits[0][2] };
     else if (lineMatches(text, new RegExp(`^${name}:[ \\t]*(\\S+)[ \\t]+${LOOSE_SEPARATOR}[ \\t]+(\\S.*?)[ \\t]*$`)).length) {
       result.badSeparator.push(name);
       result.errors.push(`Impact flags: the ${name} line must separate value and reason with an em dash \` — \` (copy it from .github/pull_request_template.md), not a hyphen or en dash`);
