@@ -200,6 +200,11 @@ export function evaluatePrGovernance({ title, body, author, headRef, checklistId
   if (!titleTicket(title)) errors.push("the PR title has no ITS-<n> issue id");
   const tickets = parseTicketLine(body);
   if (!tickets.length) errors.push("the PR body has no `Ticket: ITS-<n>` line (one or more ids, comma-separated, nothing else on the line)");
+  else {
+    // The title's first id is the PR's ticket; later ids (a follow-up naming its original) are prose.
+    const lead = titleTicket(title);
+    if (lead && !tickets.includes(lead)) errors.push(`the PR title's ticket ${lead} is not on the Ticket line`);
+  }
 
   // 2. flags
   const followUp = isFollowUpPr({ author, headRef });
