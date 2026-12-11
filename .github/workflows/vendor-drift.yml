@@ -1,0 +1,26 @@
+# vendor-drift: daily, compare the vendored soc2doc modules with soc2doc main using the
+# gate-app token. A red run means: re-vendor in a PR (scripts/vendor/check-drift.mjs --write).
+name: vendor-drift
+on:
+  schedule: [{ cron: "17 9 * * *" }]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    environment: gate
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: sha256sum -c scripts/vendor/soc2doc/VENDORED.txt
+      - id: app
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.GATE_APP_ID }}
+          private-key: ${{ secrets.GATE_APP_PRIVATE_KEY }}
+          owner: Generation-AI-LLC
+          repositories: soc2doc
+      - run: node scripts/vendor/check-drift.mjs
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}

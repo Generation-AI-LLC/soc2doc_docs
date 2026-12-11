@@ -1,0 +1,88 @@
+# pr-governance: ticket line (D1), follow-up links (D6), no follow-up section on
+# ordinary PRs, required template sections, vendored code intact and in step with
+# soc2doc main. The REQUIRED check `pr-governance` is created by the soc2doc-gate
+# app and pinned in the ruleset by integration_id; this job's own check is not required.
+# SECURITY: pull_request_target runs this file and all code from the default branch.
+# Never check out, install or run the PR head. Untrusted PR text is data only.
+name: pr-governance
+
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: pr-governance-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: pr-governance runner
+    runs-on: ubuntu-latest
+    environment: gate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - id: app
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.GATE_APP_ID }}
+          private-key: ${{ secrets.GATE_APP_PRIVATE_KEY }}
+          owner: Generation-AI-LLC
+          repositories: soc2doc,soc2doc_docs
+
+      - name: Evaluate and post the pr-governance check (as soc2doc-gate)
+        uses: actions/github-script@v7
+        env:
+          GATE_TOKEN: ${{ steps.app.outputs.token }}
+        with:
+          github-token: ${{ steps.app.outputs.token }}
+          script: |
+            const { execFileSync } = require("node:child_process");
+            const W = process.env.GITHUB_WORKSPACE;
+            const errors = [];
+            try { execFileSync("sha256sum", ["-c", "scripts/vendor/soc2doc/VENDORED.txt"], { cwd: W, stdio: "pipe" }); }
+            catch { errors.push("Vendored soc2doc code was edited in this repo (VENDORED.txt hash mismatch)."); }
+            try { execFileSync("node", ["scripts/vendor/check-drift.mjs"], { cwd: W, stdio: "pipe", env: { ...process.env, GH_TOKEN: process.env.GATE_TOKEN } }); }
+            catch (e) { errors.push(`Vendored soc2doc code differs from soc2doc main or could not be compared: ${String(e.stderr || e.message).trim().split("\n").pop()}`); }
+
+            const lib = await import(`${W}/scripts/vendor/soc2doc/lib/pr-governance.mjs`);
+            const pr = context.payload.pull_request;
+            const author = pr.user?.login || "", headRef = pr.head?.ref || "", body = pr.body || "";
+            let exempt = false;
+            if (author.toLowerCase() === lib.DEPENDABOT_LOGIN) exempt = true;
+            else {
+              if (!lib.titleTicket(pr.title)) errors.push("PR title must contain ITS-<n>.");
+              const tickets = lib.parseTicketLine(body);
+              if (!tickets.length) errors.push("PR body needs a line `Ticket: ITS-<n>` (comma-separated for more than one, nothing else on the line).");
+              const lead = lib.titleTicket(pr.title);
+              if (lead && tickets.length && !tickets.includes(lead)) errors.push(`PR title's ticket ${lead} is not on the Ticket line.`);
+              const isFollowUp = lib.isFollowUpPr({ author, headRef });
+              const links = lib.parseFollowUpLinks(body);
+              if (isFollowUp) {
+                if (!links) errors.push("Follow-up PR: add the `## Follow-up links` section.");
+                else {
+                  if (!links.followUpTicket) errors.push("Follow-up PR: missing `Follow-up ticket: ITS-<n>`.");
+                  if (!links.originalTicket) errors.push("Follow-up PR: missing `Original ticket: ITS-<n>`.");
+                  if (!links.originalPr) errors.push(`Follow-up PR: missing \`Original PR: ${lib.ORIGINAL_PR_REPO}#<n>\`.`);
+                  if (links.followUpTicket && (tickets.length !== 1 || tickets[0] !== links.followUpTicket))
+                    errors.push(`Follow-up PR: the Ticket line must name exactly the follow-up ticket ${links.followUpTicket}.`);
+                }
+              } else if (links !== null) errors.push("Not a follow-up PR (not soc2doc-codex[bot], not a codex/ branch): delete the `## Follow-up links` section.");
+              for (const h of ["Summary", "Checks", "Rollback", "Tenancy"]) {
+                const s = lib.section(body, h);
+                if (s === null || !s.trim()) errors.push(`PR body: the \`## ${h}\` section is missing or empty.`);
+              }
+            }
+            const ok = !errors.length;
+            await github.rest.checks.create({
+              ...context.repo, name: "pr-governance", head_sha: pr.head.sha, status: "completed",
+              conclusion: ok ? "success" : "failure", details_url: pr.html_url,
+              output: { title: ok ? (exempt ? "Dependabot: exempt (D1)" : "Ticket and PR body OK") : `${errors.length} problem(s)`, summary: ok ? "All pr-governance rules pass (ITS-2115 D1, D6)." : errors.map((e) => `- ${e}`).join("\n") },
+            });
+            if (!ok) core.setFailed(errors.join("\n"));

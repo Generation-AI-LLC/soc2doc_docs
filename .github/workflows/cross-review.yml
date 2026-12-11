@@ -1,0 +1,72 @@
+# cross-review: the independent second-party review as a required check, both ways
+# (ITS-2115 D4; GAL-DEV-POL-01 §2.1). Reviewer by PR author, hardcoded in the vendored
+# matcher (scripts/vendor/soc2doc/lib/codex-verdict.mjs): Codex-authored PRs need
+# soc2doc-claude[bot]; everyone else needs soc2doc-codex[bot]. Verdicts are PR COMMENTS
+# only: `REVIEW: PASS <head-sha>` / `REVIEW: FAIL <head-sha>`. PR reviews are not read.
+# A PASS older than the last PR-body edit does not count.
+# SECURITY: pull_request_target and issue_comment both run this file from the default
+# branch. Nothing is checked out from the PR. The required check is posted by the
+# soc2doc-gate app (ruleset integration_id pin); this job's own check is not required.
+name: cross-review
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+  issue_comment:
+    types: [created, edited, deleted]
+
+concurrency:
+  group: cross-review-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: cross-review runner
+    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    environment: gate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - run: sha256sum -c scripts/vendor/soc2doc/VENDORED.txt
+      - id: app
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.GATE_APP_ID }}
+          private-key: ${{ secrets.GATE_APP_PRIVATE_KEY }}
+          owner: Generation-AI-LLC
+          repositories: soc2doc_docs
+      - name: Evaluate and post the cross-review check (as soc2doc-gate)
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ steps.app.outputs.token }}
+          script: |
+            const v = await import(`${process.env.GITHUB_WORKSPACE}/scripts/vendor/soc2doc/lib/codex-verdict.mjs`);
+            const { owner, repo } = context.repo;
+            const number = context.payload.pull_request?.number ?? context.payload.issue?.number;
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+            const { logins } = v.reviewerLoginsFor(pr.user?.login);
+            const q = await github.graphql(
+              `query($o:String!,$r:String!,$n:Int!){ repository(owner:$o,name:$r){ pullRequest(number:$n){ lastEditedAt createdAt } } }`,
+              { o: owner, r: repo, n: number });
+            const bodyEditedAt = Date.parse(q.repository.pullRequest.lastEditedAt || q.repository.pullRequest.createdAt);
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: number, per_page: 100 });
+            const items = comments.map((c) => ({ author: c.user?.login, body: c.body, createdAt: c.created_at, updatedAt: c.updated_at, url: c.html_url }));
+            let r = v.findPassingVerdict(items, { headSha: pr.head.sha, allowedLogins: logins });
+            if (r.pass && v.verdictTime(r.verdict) < bodyEditedAt)
+              r = { pass: false, reason: `the PR body was edited after ${r.verdict.author}'s PASS; post a fresh verdict comment` };
+            const head = pr.head.sha.slice(0, 7);
+            await github.rest.checks.create({
+              owner, repo, name: "cross-review", head_sha: pr.head.sha, status: "completed",
+              conclusion: r.pass ? "success" : "failure", details_url: r.verdict?.url || pr.html_url,
+              output: {
+                title: r.pass ? `REVIEW: PASS for ${head}` : `No valid REVIEW: PASS for ${head}`,
+                summary: `${r.reason}\n\nPR author ${pr.user?.login}; reviewer ${logins.join(", ")}. Verdicts are PR comments naming the head sha, posted after the last body edit (ITS-2115 D4). No agent certifies its own work.`,
+              },
+            });
+            if (!r.pass) core.setFailed(r.reason);

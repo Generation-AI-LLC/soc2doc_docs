@@ -20,6 +20,7 @@ product/             product docs: Commitment Review, process, confidentiality
 why/                 positioning docs: what soc2doc is, comparison, FAQ
 api/                 developer preview: honest scaffold, no live endpoints yet
 scripts/honesty-grep.sh   honesty + banned-token gate
+.github/workflows/   docs-ci, pr-governance, cross-review, docs-followup
 AGENTS.md            DOX contract for this repo
 OPERATIONS.md        publishing, review, rollback, and feedback routing
 CHANGELOG.md         material docs changes
@@ -27,16 +28,26 @@ CHANGELOG.md         material docs changes
 
 ## Contribution Contract
 
-- **PR-editable.** Edit MDX and `docs.json`, open a PR. Merges to `main` trigger a
-  Mintlify build through the connected GitHub App. Keep `docs.json` valid JSON.
-- **Change-controlled.** Material changes need a Linear issue, GitHub PR, CI checks,
-  Mintlify preview review, and owner approval when they affect positioning,
-  confidentiality, security, pricing, API language, or product behavior. See
-  [`OPERATIONS.md`](./OPERATIONS.md).
+- **PR-only.** Edit MDX and `docs.json`, open a PR into `main`. Merges to `main`
+  trigger a Mintlify build through the connected GitHub App. Keep `docs.json` valid JSON.
+- **Ticket first.** Every PR names its Linear ticket (team ITS): the ITS id in the
+  title and a `Ticket: ITS-<n>` line in the body. Follow-up PRs also carry the
+  `## Follow-up links` block. The `pr-governance` check enforces both.
+- **Cross-reviewed, owner-merged.** Codex authors docs changes and Claude reviews them;
+  the `cross-review` check needs the other agent's `REVIEW: PASS <head-sha>`. Vikas
+  merges. Material changes also need Mintlify preview review and owner approval when
+  they affect positioning, confidentiality, security, pricing, API language, or product
+  behavior. See [`OPERATIONS.md`](./OPERATIONS.md).
+- **Built only.** Describe only capabilities marked Built in the soc2doc checklist;
+  unbuilt items appear only on the soc2doc.ai Coming soon page (ITS-2116, option B).
+- **Assume any stack.** Readers may self-host or run open-source anything. Claim
+  self-hosted or open-source support only where the checklist's `Self-hosted stack`
+  column says Yes.
 - **Brand: `--s2-*` only.** Use navy `#0a1f3a`, green `#15803d` / `#16a34a`, and
   Inter. Parent-brand coral `#f47e52`, gold `#fed700`, and purple `#573053` are
   forbidden. Positioning-guide visual tokens such as `--ink`, `--pulse`, and
-  `Space Grotesk` must not appear in shipped config.
+  `Space Grotesk` must not appear in shipped config. In copy: lowercase `soc2doc.ai`,
+  "SOC 2" with a space, "expert in the loop".
 - **Auditor-grade honesty.** No fabricated API endpoints, no invented Trust
   Services Criteria, no "we audit / certify / guarantee". soc2doc never performs
   the audit; the free Commitment Review does no gap analysis.
@@ -63,9 +74,9 @@ Reviewed negations ("we do **not** perform the audit", "**no** gap analysis",
 
 ## Docs Feedback
 
-Route actionable docs feedback into Linear project **SOC2DOC Platform Build** with
-label `docs-feedback`. Include the page URL, the quoted confusion or correction,
-and whether it is urgent. See [`OPERATIONS.md`](./OPERATIONS.md#feedback-router).
+Route actionable docs feedback into Linear team **ITS** with label `docs-feedback`.
+Include the page URL, the quoted confusion or correction, and whether it is urgent.
+See [`OPERATIONS.md`](./OPERATIONS.md#feedback-router).
 
 ## Local Preview
 
